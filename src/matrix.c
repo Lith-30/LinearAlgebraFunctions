@@ -21,6 +21,13 @@ static inline bool InsideBoundsMatrix_(Matrix *m, uint64_t row, uint64_t col) {
 	return (row < m->rows && col < m->cols);
 }
 
+static inline bool SameSystemMatrix_(Matrix *m1, Matrix *m2) {
+	return 	m1->add == m2->add && 
+		   	m1->mult == m2->mult &&
+	  		m1->elem_size == m2->elem_size &&
+			memcmp(m1->zero, m2->zero, m1->elem_size);
+}
+
 Matrix *NewMatrix(uint64_t row, uint64_t col, size_t elem_size, Add add, Mult mult, Sub sub, Div div, void *zero) {
 	if (row <= 0 || col <= 0) return NULL;
 
@@ -46,6 +53,23 @@ Matrix *NewMatrix(uint64_t row, uint64_t col, size_t elem_size, Add add, Mult mu
 Matrix *NewMatrixCopy(Matrix *m) {
 	return NewMatrix(m->rows, m->cols, GetElemSizeMatrix(m), m->add, m->mult, m->sub, m->div, m->zero);
 }
+bool ZeroMatrix(Matrix *m) {
+	if (m == NULL) {
+		return false;
+	}	
+	unsigned char *zero_parts = (unsigned char *)m->zero;
+	size_t len = m->rows * m->cols * m->elem_size;
+	
+	
+
+	free(zero_parts);
+}
+
+bool DeleteMatrix(Matrix *m) {
+	for (int i = 0; i < m->rows; ++i) {
+		DeleteArray(GetArray(m->mat, i));
+ 	}
+	DeleteArray(m->mat);
 
 bool DeleteMatrix(Matrix *m) {
 	free(m);
@@ -136,5 +160,60 @@ void PrintMatrix(Matrix *m, char *delim) {
 		}
 		printf("\n");
 	}
+}
+
+// Perform a row operation, with the result going into m2
+// s is the constant that is used to to scale the row of m1
+// m1 * s + m2
+bool RowOp(Matrix *m1, Matrix *m2, int r1, int r2, void *s) {
+	if (m1 == NULL || m2 == NULL || m1->rows != m2->rows || m1->cols != m2->cols || !SameSystemMatrix_(m1, m2)) {
+		return false;
+	}
+
+	void *z = malloc(m1->elem_size);
+	for (int i = 0; i < m1->cols; ++i) {
+		memcpy(z, GetMatrix(m1, r1, i), m1->elem_size);
+		m1->mult(z, s);
+		m1->add(GetMatrix(m2, r2, i), z);
+	}
+	free(z);
+
+	return true; 
+}
+
+// Column operation similar to row operation
+bool ColOp() {
+
+}
+
+bool CopyMatrix(Matrix *src, Matrix *dst) {
+	if (reduced == NULL || dst == NULL) {
+		return false;
+	}
+
+	if (src->rows != dst->rows || src->cols != dst->rows || !SameSystemMatrix_(src, dst)) {
+		return false;
+	}
+
+	ZeroMatrix(dst);
+	if (!AddMatrix(dst, src)) {
+		return false;
+	}
+
+}
+
+void RowReduceInplace(Matrix *m) {
+	if ()
+}
+
+bool RowReduce(Matrix *m, Matrix *reduced) {
+	if (reduced == NULL) {
+		return false;
+	}
+
+	if (m->rows != reduced->rows || m->cols != reduced->rows || SameSystemMatrix_(m, reduced)) {
+		return false;
+	}
+	
 
 }
