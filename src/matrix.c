@@ -10,11 +10,16 @@ typedef struct Matrix {
 	// function pointers for elementwise operations
 	Add add;
 	Mult mult;
-	Sub sub;
 	Div div;
-	void *zero;		// Define the zero value for the type that you are using
-	
-	Array *mat;		// Matrix 
+	Sub sub;
+
+	Less less;
+	Greater greater;
+
+	// TODO: Create assignment (=) and compare (==) functions
+
+	void *zero;			// Define the zero value for the type that you are using
+	Array *mat;			// Matrix array
 } Matrix;
 
 static inline bool InsideBoundsMatrix_(Matrix *m, uint64_t row, uint64_t col) {
@@ -165,8 +170,8 @@ void PrintMatrix(Matrix *m, char *delim) {
 // Perform a row operation, with the result going into m2
 // s is the constant that is used to to scale the row of m1
 // m1 * s + m2
-bool RowOp(Matrix *m1, Matrix *m2, int r1, int r2, void *s) {
-	if (m1 == NULL || m2 == NULL || m1->rows != m2->rows || m1->cols != m2->cols || !SameSystemMatrix_(m1, m2)) {
+bool RowOp(Matrix *m1, Matrix *m2, uint64_t r1, uint64_t r2, void *s) {
+	if (!SameSystemMatrixStrict_(m1, m2)) {
 		return false;
 	}
 
@@ -182,28 +187,92 @@ bool RowOp(Matrix *m1, Matrix *m2, int r1, int r2, void *s) {
 }
 
 // Column operation similar to row operation
-bool ColOp() {
-
-}
-
-bool CopyMatrix(Matrix *src, Matrix *dst) {
-	if (reduced == NULL || dst == NULL) {
+bool ColOp(Matrix *m1, Matrix *m2, uint64_t c1, uint64_t c2, void *s) {
+	if (!SameSystemMatrixStrict_(m1, m2)) {
 		return false;
 	}
 
-	if (src->rows != dst->rows || src->cols != dst->rows || !SameSystemMatrix_(src, dst)) {
+	void *z = malloc(m1->elem_size);
+	for (int i = 0; i < m1->cols; ++i) {
+		memcpy(z, GetMatrix(m1, i, c1), m1->elem_size);
+		m1->mult(z, s);
+		m1->add(GetMatrix(m2, i, c2), z);
+	}
+	free(z);
+
+	return true; 
+}
+
+bool SwapRow(Matrix *m, uint64_t r1, uint64_t r2) {
+	if (r1 >= m->rows || r2 >= m->rows) {
+		printf("Rows %d and %d must be within number of rows %d.\n", r1, r2, m->rows);
+		return false;
+	}
+	size_t row_size = m->elem_size * m->cols;
+	void *row_copy = malloc(row_size);
+	// cause rows should be contiguous
+	memcpy(row_copy, GetMatrix(m, r1, 0), row_size);
+	memcpy(GetMatrix(m, r1, 0), GetMatrix(m, r2, 0), row_size);
+	memcpy(GetMatrix(m, r2, 0), row_copy, row_size);
+	free(row_copy);
+
+	return true;
+}
+
+bool CopyMatrix(Matrix *src, Matrix *dst) {
+	if (src == NULL || dst == NULL) {
+		return false;
+	}
+
+	if (!SameSystemMatrixStrict_(src, dst)) {
 		return false;
 	}
 
 	ZeroMatrix(dst);
-	if (!AddMatrix(dst, src)) {
-		return false;
-	}
 
+	return AddMatrix(dst, src);
 }
 
-void RowReduceInplace(Matrix *m) {
-	if ()
+bool RowReduceInplace(Matrix *m) {
+	uint64_t iter = m->cols < m->rows ? m->cols : m->rows;
+	void *pivot = malloc(m->elem_size);
+	void *elem = malloc(m->elem_size);
+	for (uint64_t i = 0; i < iter; ++i) {
+		memcpy(pivot, GetMatrix(m, i, i), m->elem_size);
+		if (!memcmp(elem, m->zero, m->elem_size)) {
+			// find the smallest pivot element and swap it with the current one
+			uint64_t min_row = i;
+			void *min = NULL;
+			for (uint64_t p = i + 1; p < iter; ++p) {
+				if (min == NULL) {
+					min = malloc(m->elem_size);
+				} else if (m->less(GetMatrix(m, p, i), min)) {
+					memcpy(min, GetMatrix(m, p, i), m->elem_size);
+					min_row = p;
+				}
+			}
+
+			if (min != NULL) {
+				// swap row i and min_row
+				SwapRow(m, i, min_row);
+				free(min);
+			} else {
+				// skip this cause column is already in row echelon form.
+				continue;
+			}
+		}
+		for (uint64_t j = i; j < iter; ++j) {
+			memcpy(elem, GetMatrix(m, j, i), m->elem_size);
+			if (!memcmp(elem, m->zero, m->elem_size)) continue;
+			m->div(elem, pivot);
+			m->sub(elem, m->zero);
+			// row reduce
+			RowOp(m, m, i, j, elem);
+		}
+	}
+	free(elem);
+	free(pivot);
+	return true;
 }
 
 bool RowReduce(Matrix *m, Matrix *reduced) {
@@ -211,9 +280,15 @@ bool RowReduce(Matrix *m, Matrix *reduced) {
 		return false;
 	}
 
-	if (m->rows != reduced->rows || m->cols != reduced->rows || SameSystemMatrix_(m, reduced)) {
+	if (!SameSystemMatrixStrict_(m, reduced)) {
+		printf("Reduced matrix must be the same size and use the same system as the source matrix.\n");
 		return false;
 	}
-	
+	if (!CopyMatrix(m, reduced)) {
+		printf("Failed to copy matrix.\n");
+		return false;
+	}
+
+	return RowReduceInplace(reduced);
 
 }
