@@ -53,3 +53,6 @@ dkms.conf
 
 # Build files
 build
+
+# Swap files
+*.swp*

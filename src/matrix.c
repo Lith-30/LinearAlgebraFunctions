@@ -5,14 +5,7 @@
 #include "perf/perf.h"
 #include "matrix.h"
 
-// define a matrix
-// 	2d list
-// 		nested array
-// 			array
-// 				resizable??
-//
-
-int main(void) {
+int maint(void) {
 	Timer *t = NewTimer("Insert Timer");
 	Array *a = NewArray(0, sizeof(uint8_t));
 	
@@ -51,19 +44,24 @@ int main(void) {
 	return 0;
 }
 
+// Convert row and column into matrix array position
+#define POS(m, r, c) ((m)->cols * (r) + (c))
+
+
 typedef void (*Add)(void *, void *);
 typedef void (*Mult)(void *, void *);
+typedef void (*Sub)(void *, void *);
+typedef void (*Div)(void *, void *);
 
 typedef struct Matrix {
 	uint64_t rows;		// Number of rows
 	uint64_t cols;		// Number of cols
-	uint64_t elem_size;
 	// function pointers for elementwise operations
 	Add add;
 	Mult mult;
-
 	void *zero;			// Define the zero value for the type that you are using
-	Array *mat;			// Matrix array
+	
+	Array mat[];			// Matrix 
 } Matrix;
 
 static inline bool InsideBoundsMatrix_(Matrix *m, uint64_t row, uint64_t col) {
@@ -73,41 +71,35 @@ static inline bool InsideBoundsMatrix_(Matrix *m, uint64_t row, uint64_t col) {
 Matrix *NewMatrix(uint64_t row, uint64_t col, size_t elem_size, Add add, Mult mult, void *zero) {
 	if (row <= 0 || col <= 0) return NULL;
 
-	Matrix *m = malloc(sizeof(Matrix));
+	Matrix *m = malloc(sizeof(Matrix) + (mat_len * elem_size));
 	m->rows = row;
 	m->cols = col;
 	m->add = add;
 	m->mult = mult;
-	m->mat = NewArray(row, sizeof(Array *));
 	m->zero = malloc(elem_size);
-	m->elem_size = elem_size;
+	m->mat->elem_size = elem_size;
 
 	memcpy(m->zero, zero, elem_size);
-	for (int i = 0; i < row; i++) {
-		AppendArray(m->mat, NewArray(col, elem_size));
-	}
+	size_t mat_len = elem_size * row * col;
+	char *data = m->mat->arr;
+	memset(data, m->zero, mat_len);
+
 	return m;
 }
 
 bool DeleteMatrix(Matrix *m) {
-	for (int i = 0; i < m->rows; ++i) {
-		DeleteArray(GetArray(m->mat, i));
- 	}
-	DeleteArray(m->mat);
-
 	free(m);
 
 	return true;
 }
 
 void *GetMatrix(Matrix *m, uint64_t row, uint64_t col) {
-	Array *r = GetArray(m->mat, row);
-	if (!r) return 0;
-	return GetArray(r, col);
+	if (!InsideBoundsMatrix_(m, row, col)) return 0;
+	return GetArray(m->mat, POS(m, row, col));
 }
 
 bool ReplaceMatrix(Matrix *m, uint64_t row, uint64_t col, void *val) {
-	Array *r = GetArray(m->mat, row);
+	Array *r = *(Array **)GetArray(m->mat, row);
 	if (!r) return 0;
 	return ReplaceArray(r, col, val);
 }
@@ -122,8 +114,7 @@ bool ReplaceMatrix(Matrix *m, uint64_t row, uint64_t col, void *val) {
 */
 bool AddMatrix(Matrix *m1, Matrix *m2) {
 	// Done inplace into matrix m1.
-	if (m1->rows != m2->rows || m1->cols != m2->cols || m1->elem_size != m2->elem_size) return false;
-
+	if (m1->rows != m2->rows || m1->cols != m2->cols || m1->mat->elem_size != m2->elem_size) return false;
 	for (int r = 0; r < m1->rows; ++r) {
 		for (int c = 0; c < m1->cols; ++c) {
 			m1->add(GetMatrix(m1, r, c), GetMatrix(m2, r, c));
@@ -133,25 +124,22 @@ bool AddMatrix(Matrix *m1, Matrix *m2) {
 }
 
 Matrix *MultiplyMatrix(Matrix *m1, Matrix *m2) {
-	if (m1->rows != m2->rows || m1->cols != m2->rows || m1->elem_size != m2->elem_size) return NULL;
-	Matrix *res = NewMatrix(m2->cols, m1->rows, m1->elem_size, m1->add, m1->mult, m1->zero);
+	if (m1->rows != m2->rows || m1->cols != m2->rows || m1->mat->elem_size != m2->elem_size) return NULL;
+	Matrix *res = NewMatrix(m2->cols, m1->rows, m1->mat->elem_size, m1->add, m1->mult, m1->zero);
 	
 	// initalise a zero sum
-	void *sum = malloc(m1->elem_size);
-	memcpy(res, m1->zero, m1->elem_size);
-	void *tmp = malloc(m1->elem_size);
-
-
-	for (int n_c = 0; n_c < m1->cols; ++n_c) {
+	void *sum = malloc(m1->mat->elem_size);
+	memcpy(res, m1->zero, m1->mat->elem_size);
+	void *tmp = malloc(m1->mat->elem_size);
+	for (int c = 0; c < m2->cols; ++c) {
 		for (int r = 0; r < m1->rows; ++r) {
-			for (int c = 0; c < m2->cols; ++c) {
-				// m1->mult(GetMatrix(m1, r, n_c), GetMatrix(m2, n_c, c));
-				memcpy(tmp, GetMatrix(m1, r, n_c), m1->elem_size);
-				m1->mult(tmp, GetMatrix(m2, n_c, c));
+			for (int e = 0; e < m1->cols; ++i) {
+				memcpy(tmp, GetMatrix(m1, r, e), m1->mat->elem_size);
+				m1->mult(tmp, GetMatrix(m2, e, c));
 				m1->add(sum, tmp);
 			}
-			ReplaceMatrix(res, r, n_c, sum);
-			memcpy(sum, m1->zero, m1->elem_size);
+			ReplaceMatrix(res, r, c, sum);
+			memcpy(sum, m1->zero, m1->mat->elem_size);
 		}
 	}
 	free(sum);
@@ -162,9 +150,10 @@ Matrix *MultiplyMatrix(Matrix *m1, Matrix *m2) {
 void PrintMatrix(Matrix *m, char *delim) {
 	for (int i = 0; i < m->rows; ++i) {
 		for (int j = 0; j < m->cols; ++j) {
-			printf(delim, GetMatrix(m, r, c));
+			printf(delim, *(uint8_t*)GetMatrix(m, i, j));
 			printf(" ");
 		}
 		printf("\n");
 	}
+
 }

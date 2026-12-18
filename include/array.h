@@ -13,8 +13,6 @@ bool DeleteArray(Array *a);
 
 bool ReplaceArray(Array *a, uint64_t idx, void *val);
 
-bool ResizeArray(Array *a, uint64_t size);
-
 bool AppendArray(Array *a, void *val);
 
 void *GetArray(Array *a, uint64_t idx);

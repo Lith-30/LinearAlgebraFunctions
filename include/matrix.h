@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include "perf/perf.h"
 
 
@@ -19,3 +20,5 @@ bool ReplaceMatrix(Matrix *m, uint64_t row, uint64_t col, void *val);
 bool AddMatrix(Matrix *m1, Matrix *m2);
 
 Matrix *MultiplyMatrix(Matrix *m1, Matrix *m2);
+
+void PrintMatrix(Matrix *m, char *delim);

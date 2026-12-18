@@ -12,8 +12,20 @@
 
 typedef struct Timer {
     char name[TIMER_NAME_SIZE];
-    uint64_t start;
+    unsigned long long start;
 } Timer;
+
+static inline unsigned long long GetTimeStamp() {
+#if __APPLE__
+	return clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+#elif __linux__
+	struct timespec stamp;
+    	clock_gettime(CLOCK_MONOTONIC_RAW, &stamp);
+	return stamp.tv_sec * 1000000000LL + stamp.tv_nsec;
+#else
+	return 0;
+#endif
+}
 
 static inline Timer *NewTimer(char *name) {
 #ifdef USE_PERF
@@ -24,8 +36,7 @@ static inline Timer *NewTimer(char *name) {
         t->name[TIMER_NAME_SIZE - 1] = '\0';
     }
     printf("Timer started with name: %s.\n", name);
-    t->start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
-    // clock_gettime(CPU_CLOCK_CFG, &(t->start));
+    t->start = GetTimeStamp();
     return t;
 #else
     return NULL;
@@ -41,11 +52,11 @@ static inline void DeleteTimer(Timer *t) {
 
 static inline void Lap(Timer *t) {
 #ifdef USE_PERF
-    uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
-    uint64_t elapsed = now - t->start;
+    unsigned long long now = GetTimeStamp();
+    unsigned long long elapsed = now - t->start;
 
     printf("%s: %lld ns\n", t->name, elapsed);
-    t->start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+    t->start = GetTimeStamp();
 #endif
 }
 
