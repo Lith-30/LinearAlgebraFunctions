@@ -8,15 +8,11 @@
 
 #define BASE_LEN 1024
 
-typedef struct ArrayHeader {
+typedef struct Array {
 	uint64_t size;		// number of elements that are currently stored
 	uint64_t capacity;	// total number of elements that can be stored
 	size_t elem_size;	// size of each individual element
-};
-
-typedef struct Array {
-	ArrayHeader h;
-	char arr[];		// raw array
+	char arr[];		// raw byte array
 } Array;
 
 // Get the address of the array at index i
@@ -26,7 +22,7 @@ typedef struct Array {
 #define REPLACE(a, i, v) (memcpy(ADDR(a, i), (v), (a)->elem_size))
 
 static inline bool InsideBoundsArray_(Array *a, uint64_t idx) {
-	return idx < a->h->size;
+	return idx < a->size;
 }
 
 Array *NewArray(size_t len, size_t elem_size) {
@@ -35,12 +31,19 @@ Array *NewArray(size_t len, size_t elem_size) {
 		return NULL;
 			
 	}
+	Array *n = malloc(sizeof(Array) + elem_size * len);
 	n->size = len;
-	
-	Array *n = malloc(sizeof(Array + elem_size * len));
 	n->elem_size = elem_size;
 
 	return n;
+}
+
+bool FillArray(Array *a, void *val) {
+	for (uint64_t i = 0; i < a->size; ++i) {
+		REPLACE(a, i, val);
+	}
+
+	return true;	
 }
 
 bool DeleteArray(Array *a) {
@@ -58,13 +61,13 @@ bool ReplaceArray(Array *a, uint64_t idx, void *val) {
 }
 
 bool AppendArray(Array *a, void *val) {
-	if (a->h->size >= a->capacity) {
+	if (a->size >= a->capacity) {
 		printf("Array is at capacity, allocate a new array with more space.\n");
 		return false;
 	}
-	++a->h->size;
+	++a->size;
 	
-	ReplaceArray(a, a->h->size - 1, val);
+	ReplaceArray(a, a->size - 1, val);
 
 	return true;
 }
@@ -82,14 +85,14 @@ bool InsertArray(Array *a, uint64_t idx, void *val) {
 		return false;
 	}
 
-	if (a->h->size >= a->capacity) {
+	if (a->size >= a->capacity) {
 		printf("Array is at capacity, allocate a new array with more space.\n");
 	}
 
 	// Move elements to the right to make space
-	memmove(ADDR(a, idx + 1), ADDR(a, idx), (a->h->size - idx) * a->elem_size);
+	memmove(ADDR(a, idx + 1), ADDR(a, idx), (a->size - idx) * a->elem_size);
 	REPLACE(a, idx, val);
-	++a->h->size;
+	++a->size;
 	return true;
 }
 
@@ -97,15 +100,15 @@ bool RemoveArray(Array *a, uint64_t idx) {
 	if (!InsideBoundsArray_(a, idx)) return false;
 	
 	// Move elements to the left to fill the gap
-	memmove(ADDR(a, idx), ADDR(a, idx + 1), (a->h->size - idx - 1) * a->elem_size);
-	--a->h->size;
+	memmove(ADDR(a, idx), ADDR(a, idx + 1), (a->size - idx - 1) * a->elem_size);
+	--a->size;
 
 	return true;
 }
 
 bool ExistsArray(Array *a, void *val) {
-	for (uint64_t i = 0; i < a->h->size; ++i) {
-		if (memcmp(ADDR(a, i), val, a->h->elem_size) == 0) return true;
+	for (uint64_t i = 0; i < a->size; ++i) {
+		if (memcmp(ADDR(a, i), val, a->elem_size) == 0) return true;
 	}
 
 	return false;
@@ -113,9 +116,13 @@ bool ExistsArray(Array *a, void *val) {
 
 uint64_t CountArray(Array *a, void *val) {
 	uint64_t count = 0;	
-	for (uint64_t i = 0; i < a->h->size; ++i) {
-		if (memcmp(ADDR(a, i), val, a->h->elem_size) == 0) ++count;
+	for (uint64_t i = 0; i < a->size; ++i) {
+		if (memcmp(ADDR(a, i), val, a->elem_size) == 0) ++count;
 	}
 
 	return count;
 }
+
+uint64_t GetElemSizeArray(Array *a) {
+	return a->elem_size;
+};

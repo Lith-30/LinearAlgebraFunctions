@@ -22,3 +22,5 @@ bool AddMatrix(Matrix *m1, Matrix *m2);
 Matrix *MultiplyMatrix(Matrix *m1, Matrix *m2);
 
 void PrintMatrix(Matrix *m, char *delim);
+
+uint64_t GetElemSizeMatrix(Matrix *m);

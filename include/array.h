@@ -25,5 +25,9 @@ bool ExistsArray(Array *a, void *val);
 
 uint64_t CountArray(Array *a, void *val);
 
+bool FillArray(Array *a, void *val);
+
+uint64_t GetElemSizeArray(Array *m);
+
 #endif	// ARRAY_H
 
