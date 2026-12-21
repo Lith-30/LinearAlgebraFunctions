@@ -5,7 +5,7 @@
 #include "array.h"
 #include "perf/perf.h"
 
-typedef uint8_t me_t;
+typedef float me_t;
 
 void add(void *a, void *b) {
 	me_t s = *(me_t*)a + *(me_t*)b;
@@ -20,7 +20,7 @@ void sub(void *a, void *b) {
 	memcpy(a, &s, sizeof(me_t));
 }
 void divide(void *a, void *b) {
-	me_t s = *(me_t*)a * *(me_t*)b;
+	me_t s = *(me_t*)a / *(me_t*)b;
 	memcpy(a, &s, sizeof(me_t));
 }
 
@@ -76,16 +76,16 @@ void TestRowReduce() {
 	int row = 4;
 	int col = 4;
 	Matrix *a = NewMatrix(row, col, sizeof(me_t), add, mult, sub, divide, less, greater, &zero);
-	for (int i = 0; i < row; ++i) {
-		for (int j = 0; j < col; ++j) {
-			uint8_t v = row * col - (i + j);
+	for (me_t i = 0; i < row; ++i) {
+		for (me_t j = 0; j < col; ++j) {
+			me_t v = j;
 			ReplaceMatrix(a, i, j, &v);
 		}
 	}
-	PrintMatrix(a, "%d");
-	RowReduceInplace(a);
+	PrintMatrix(a, "%f");
+	ReducedRowEchelon(a);
 
-	PrintMatrix(a, "%d");
+	PrintMatrix(a, "%f");
 }
 
 int main(void) {

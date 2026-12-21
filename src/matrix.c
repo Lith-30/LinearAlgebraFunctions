@@ -29,8 +29,10 @@ static inline bool InsideBoundsMatrix_(Matrix *m, uint64_t row, uint64_t col) {
 static inline bool SameSystemMatrix_(Matrix *m1, Matrix *m2) {
 	return 	m1->add == m2->add && 
 		   	m1->mult == m2->mult &&
+			m1->sub == m2->sub &&
+			m1->div == m2->div &&
 	  		GetElemSizeMatrix(m1) == GetElemSizeMatrix(m2) &&
-			memcmp(m1->zero, m2->zero, GetElemSizeMatrix(m1));
+			!memcmp(m1->zero, m2->zero, GetElemSizeMatrix(m1));
 }
 
 static inline bool SameSystemMatrixStrict_(Matrix *m1, Matrix *m2) {
@@ -197,7 +199,7 @@ void PrintMatrix(Matrix *m, char *delim) {
 	for (int i = 0; i < m->rows; ++i) {
 		for (int j = 0; j < m->cols; ++j) {
 			if (j == 0) printf("| ");
-			printf(delim, *(uint8_t*)GetMatrix(m, i, j));
+			printf(delim, *(float*)GetMatrix(m, i, j));
 			if (j == m->cols - 1) printf(" |");
 			else printf(" ");
 		}
@@ -209,7 +211,8 @@ void PrintMatrix(Matrix *m, char *delim) {
 // s is the constant that is used to to scale the row of m1
 // m1 * s + m2
 bool RowOp(Matrix *m1, Matrix *m2, uint64_t r1, uint64_t r2, void *s) {
-	if (!SameSystemMatrixStrict_(m1, m2)) {
+	if (m1->cols != m2->cols || !SameSystemMatrix_(m1, m2)) {
+		printf("Matrices cannot perform row operation.\n");
 		return false;
 	}
 
@@ -275,31 +278,36 @@ bool RowReduceInplace(Matrix *m) {
 	uint64_t iter = m->cols < m->rows ? m->cols : m->rows;
 	void *pivot = malloc(GetElemSizeMatrix(m));
 	void *elem = malloc(GetElemSizeMatrix(m));
-	for (uint64_t i = 0; i < iter; ++i) {
-		memcpy(pivot, GetMatrix(m, i, i), GetElemSizeMatrix(m));
-		if (!memcmp(elem, m->zero, GetElemSizeMatrix(m))) {
-			// find the smallest pivot element and swap it with the current one
-			uint64_t min_row = i;
-			void *min = NULL;
-			for (uint64_t p = i + 1; p < iter; ++p) {
-				if (min == NULL) {
-					min = malloc(GetElemSizeMatrix(m));
-				} else if (m->less(GetMatrix(m, p, i), min)) {
-					memcpy(min, GetMatrix(m, p, i), GetElemSizeMatrix(m));
-					min_row = p;
-				}
-			}
+	memcpy(elem, GetMatrix(m, 0, 0), GetElemSizeMatrix(m));
 
-			if (min != NULL) {
-				// swap row i and min_row
-				SwapRow(m, i, min_row);
-				free(min);
-			} else {
-				// skip this cause column is already in row echelon form.
-				continue;
+	for (uint64_t i = 0; i < iter; ++i) {
+		// find the smallest pivot element and swap it with the current one
+		uint64_t max_row = i;
+		void *max = malloc(GetElemSizeMatrix(m));
+		memcpy(max, GetMatrix(m, i, i), GetElemSizeMatrix(m)); 
+		for (uint64_t p = i + 1; p < iter; ++p) {
+			if (m->greater(GetMatrix(m, p, i), max)) {
+				memcpy(max, GetMatrix(m, p, i), GetElemSizeMatrix(m));
+				max_row = p;
 			}
 		}
-		for (uint64_t j = i; j < iter; ++j) {
+		if (memcmp(max, m->zero, GetElemSizeMatrix(m)) == 0) {
+			// row is already in row echelon form
+			continue;
+		}
+
+		if (max_row != i) {
+			// swap row i and max_row
+			SwapRow(m, i, max_row);
+			memcpy(pivot, max, GetElemSizeMatrix(m));
+			free(max);
+			
+			
+		} else {
+			memcpy(pivot, GetMatrix(m, i, i), GetElemSizeMatrix(m));
+		}
+
+		for (uint64_t j = i + 1; j < iter; ++j) {
 			memcpy(elem, GetMatrix(m, j, i), GetElemSizeMatrix(m));
 			if (!memcmp(elem, m->zero, GetElemSizeMatrix(m))) continue;
 			m->div(elem, pivot);
@@ -310,6 +318,25 @@ bool RowReduceInplace(Matrix *m) {
 	}
 	free(elem);
 	free(pivot);
+	return true;
+}
+
+bool ReducedRowEchelon(Matrix *m) {
+	if (!RowReduceInplace(m)) {
+		printf("Failed to row reduce.\n");
+		return false;
+	}
+
+	uint64_t iter = m->cols < m->rows ? m->cols : m->rows;
+	for (uint64_t i = 0; i < iter; ++i) {
+		if (memcmp(GetMatrix(m, i, i), m->zero, GetElemSizeMatrix(m)) != 0) {
+			for (uint64_t j = i + 1; j < iter; ++j) {
+				m->div(GetMatrix(m, i, j), GetMatrix(m, i, i));
+			}
+			m->div(GetMatrix(m, i, i), GetMatrix(m, i, i));
+		}
+	}
+
 	return true;
 }
 

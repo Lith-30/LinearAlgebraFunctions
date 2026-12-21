@@ -34,6 +34,8 @@ bool RowReduce(Matrix *m, Matrix *reduced);
 
 bool RowReduceInplace(Matrix *m);
 
+bool ReducedRowEchelon(Matrix *m);
+
 bool CopyMatrix(Matrix *src, Matrix *dst);
 
 bool RowOp(Matrix *m1, Matrix *m2, uint64_t r1, uint64_t r2, void *s);
