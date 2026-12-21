@@ -2,14 +2,17 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include "array.h"
 #include "perf/perf.h"
 
 
 typedef void (*Add)(void *, void *);
 typedef void (*Mult)(void *, void *);
+typedef void (*Sub)(void *, void *);
+typedef void (*Div)(void *, void *);
 typedef struct Matrix Matrix;
 
-Matrix *NewMatrix(uint64_t row, uint64_t col, size_t elem_size, Add add, Mult mult, void *zero);
+Matrix *NewMatrix(uint64_t row, uint64_t col, size_t elem_size, Add add, Mult mult, Sub sub, Div div, void *zero);
 
 bool DeleteMatrix(Matrix *m);
 

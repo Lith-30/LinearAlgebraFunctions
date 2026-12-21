@@ -5,28 +5,42 @@
 #include "array.h"
 #include "perf/perf.h"
 
-void TestMatrixAdd() {
-	uint8_t zero = 0;
-	void add(void *a, void *b) {
-		uint8_t s = *(uint8_t*)a + *(uint8_t*)b;
+typedef uint64_t me;
 
-		memcpy(a, &s, sizeof(uint8_t));
-	}
-	void mult(void *a, void *b) {
-		// do nothing
-	}
+void add(void *a, void *b) {
+	me s = *(me*)a + *(me*)b;
+	memcpy(a, &s, sizeof(me));
+}
+void mult(void *a, void *b) {
+	me s = *(me*)a * *(me*)b;
+	memcpy(a, &s, sizeof(me));
+}
+void sub(void *a, void *b) {
+	me s = *(me*)b - *(me*)a;
+	memcpy(a, &s, sizeof(me));
+}
+void divide(void *a, void *b) {
+	me s = *(me*)a * *(me*)b;
+	memcpy(a, &s, sizeof(me));
+}
+
+void TestMatrixAdd() {
+	me zero = 0;
+	
 	int size = 4;
-	Matrix *a = NewMatrix(size, size, sizeof(uint8_t), add, mult, &zero);
-	Matrix *b = NewMatrix(size, size, sizeof(uint8_t), add, mult, &zero);
-	Matrix *c = NewMatrix(size, size, sizeof(uint8_t), add, mult, &zero);
+	int row = 1;
+	int col = 10;
+	Matrix *a = NewMatrix(row, col, sizeof(me), add, mult, sub, divide, &zero);
+	Matrix *b = NewMatrix(col, row, sizeof(me), add, mult, sub, divide, &zero);
+	Matrix *c = NewMatrix(size, size, sizeof(me), add, mult, sub, divide, &zero);
 	Timer *t = NewTimer("Add");
 	printf("matrix created\n");
-	uint8_t sum = 0;
-	uint8_t total = size * size - 1;
-	for (int j = 0; j < size; ++j) {
-		for (int i = 0; i < size; ++i) {
+	me sum = 0;
+	me total = row * col - 1;
+	for (int j = 0; j < row; ++j) {
+		for (int i = 0; i < col; ++i) {
 			ReplaceMatrix(a, j, i, &sum);
-			ReplaceMatrix(b, j, i, &total);
+			ReplaceMatrix(b, i, j, &total);
 			printf("%d, %d\n", sum, total);
 			++sum;
 			++total;
@@ -40,7 +54,7 @@ void TestMatrixAdd() {
 	
 	Lap(t);
 	Matrix *res = MultiplyMatrix(a, b);
-	if (!res) printf("\n");	
+	if (!res) printf("Failed to multiply\n");	
 	Lap(t);
 	PrintMatrix(res, "%d");	
 	DeleteMatrix(res);
